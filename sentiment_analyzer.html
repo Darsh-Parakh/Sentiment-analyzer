@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentiment Analyzer 9000</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Set default font for the page */
+        body {
+            font-family: 'Inter', sans-serif;
+            /* This gradient should match the analyzer-section background 
+              so the iframe blends seamlessly.
+            */
+            background-color: #111827; /* Fallback */
+            background-image: linear-gradient(145deg, #111827 0%, #1f2937 100%);
+        }
+
+        /* --- Animation Definitions --- */
+
+        /* 1. Page Load Animation for the main card */
+        @keyframes cardEntry {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-card-entry {
+            animation: cardEntry 0.7s ease-out forwards;
+        }
+
+        /* 2. Pop-in for the result emoji */
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            80% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55) forwards;
+        }
+
+        /* 3. Improved slide-in + fade-in for the result card */
+        @keyframes slideInFadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-in-fade-in {
+            animation: slideInFadeIn 0.4s ease-out forwards;
+        }
+
+        /* 4. Simple fade-in for the spinner */
+        @keyframes fadeInSimple {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .animate-fade-in-simple {
+            animation: fadeInSimple 0.3s ease-out forwards;
+        }
+
+        /* 5. Spinner rotation */
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-fast {
+            animation: spin 0.8s linear infinite;
+        }
+
+        /* 6. Modal animations */
+        .modal-overlay {
+            transition: opacity 0.2s ease-in-out;
+        }
+        .modal-box {
+            transition: all 0.2s ease-in-out;
+            transform: scale(0.95);
+            opacity: 0;
+        }
+        .modal-open .modal-box {
+            transform: scale(1);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="text-white min-h-screen p-4 sm:p-8 flex items-center justify-center">
+
+    <div id="mainCard" class="bg-gray-800 p-6 sm:p-10 rounded-2xl shadow-2xl max-w-2xl w-full border border-gray-700" style="opacity: 0;"> <h1 class="text-3xl sm:text-4xl font-bold text-center mb-2 text-cyan-400">
+            Sentiment Analyzer 9000
+        </h1>
+        <p class="text-center text-gray-400 mb-6 sm:mb-8">
+            Enter any text to analyze its emotional tone.
+        </p>
+
+        <div class="mb-2"> <label for="textInput" class="sr-only">Text to analyze</label>
+            <textarea 
+                id="textInput"
+                class="w-full h-40 p-4 rounded-lg bg-gray-700 border-2 border-gray-600 hover:border-gray-500 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500 text-white placeholder-gray-500 resize-none transition-all duration-300"
+                placeholder="Type or paste your text here... e.g., 'This is a wonderful day!'"
+            ></textarea>
+        </div>
+
+        <div class="flex justify-between items-center mb-4 px-1">
+            <button id="clearButton" class="text-sm text-cyan-400 hover:text-cyan-300 transition-colors duration-200 opacity-75 hover:opacity-100">
+                Clear Text
+            </button>
+            <p id="charCounter" class="text-sm text-gray-500 transition-colors duration-200">
+                0 / 500
+            </p>
+        </div>
+
+        <button 
+            id="analyzeButton"
+            class="w-full bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg transform transition-all duration-300 ease-in-out hover:scale-105 active:scale-95 focus:outline-none focus:ring-4 focus:ring-cyan-500 focus:ring-opacity-50 flex items-center justify-center space-x-2"
+        >
+            <span id="buttonText">Analyze Text</span>
+            
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M17 6.1H3"/><path d="M21 12.1H3"/><path d="M15.1 18.1H3"/></svg>
+        </button>
+
+        <div id="loadingSpinner" class="hidden my-6 text-center">
+            <svg class="animate-spin-fast h-10 w-10 text-cyan-400 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+            <p class="text-gray-400 mt-2">Analyzing sentiment...</p>
+        </div>
+
+        <div id="resultArea" class="hidden mt-8 bg-gray-700 p-6 rounded-lg border border-gray-600">
+            <h2 class="text-2xl font-semibold mb-4 text-center text-white">Analysis Result</h2>
+            
+            <div id="resultEmoji" class="text-7xl sm:text-8xl text-center mb-4">
+                </div>
+            
+            <p id="resultText" class="text-center text-xl sm:text-2xl font-medium">
+                </p>
+            
+            <p id="resultScore" class="text-center text-gray-400 mt-2 text-sm">
+                </p>
+        </div>
+
+    </div>
+
+    <div id="customModal" class="modal-overlay fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4 hidden">
+        <div class="modal-box bg-white text-gray-900 p-6 sm:p-8 rounded-xl shadow-2xl max-w-sm w-full">
+            <h3 id="modalTitle" class="text-2xl font-bold text-red-600 mb-4">Oops!</h3>
+            <p id="modalMessage" class="text-gray-700 mb-6">Please enter some text to analyze.</p>
+            <button id="modalCloseButton" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors duration-200">
+                Got it
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- 0. Constants ---
+        const MAX_CHARS = 500;
+
+        // --- 1. Get DOM Elements ---
+        const mainCard = document.getElementById('mainCard');
+        const textInput = document.getElementById('textInput');
+        const analyzeButton = document.getElementById('analyzeButton');
+        const buttonText = document.getElementById('buttonText');
+        
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const resultArea = document.getElementById('resultArea');
+        
+        const resultEmoji = document.getElementById('resultEmoji');
+        const resultText = document.getElementById('resultText');
+        const resultScore = document.getElementById('resultScore');
+
+        const customModal = document.getElementById('customModal');
+        const modalCloseButton = document.getElementById('modalCloseButton');
+        const modalMessage = document.getElementById('modalMessage');
+
+        const charCounter = document.getElementById('charCounter');
+        const clearButton = document.getElementById('clearButton');
+
+        // --- 2. Mock Sentiment Analysis Function ---
+        function analyzeSentiment(text) {
+            const positiveWords = ['happy', 'great', 'excellent', 'good', 'love', 'awesome', 'amazing', 'joy', 'fantastic', 'wonderful', 'beautiful', 'best', 'superb'];
+            const negativeWords = ['sad', 'bad', 'terrible', 'awful', 'hate', 'angry', 'poor', 'problem', 'disaster', 'worst', 'stupid', 'horrible'];
+            const cleanedText = text.toLowerCase().replace(/[^\w\s]/g, '');
+            const words = cleanedText.split(/\s+/); 
+            let score = 0;
+            words.forEach(word => {
+                if (positiveWords.includes(word)) score++;
+                else if (negativeWords.includes(word)) score--;
+            });
+            if (score > 0) return { sentiment: 'Positive', score: score, emoji: '😄' };
+            if (score < 0) return { sentiment: 'Negative', score: score, emoji: '😞' };
+            return { sentiment: 'Neutral', score: 0, emoji: '😐' };
+        }
+
+        // --- 3. Custom Modal Functions ---
+        function showModal(message) {
+            modalMessage.textContent = message;
+            customModal.classList.remove('hidden');
+            customModal.classList.add('modal-open');
+        }
+        function hideModal() {
+            customModal.classList.remove('modal-open');
+            setTimeout(() => { customModal.classList.add('hidden'); }, 200);
+        }
+        modalCloseButton.addEventListener('click', hideModal);
+
+        // --- 4. Event Listeners ---
+
+        // A. Page Load Animation
+        window.addEventListener('DOMContentLoaded', () => {
+            mainCard.classList.add('animate-card-entry');
+            mainCard.style.opacity = '1'; // Make it visible
+        });
+
+        // B. Character Counter
+        textInput.addEventListener('input', () => {
+            const length = textInput.value.length;
+            charCounter.textContent = `${length} / ${MAX_CHARS}`;
+            // Toggle red color class if over limit
+            charCounter.classList.toggle('text-red-500', length > MAX_CHARS);
+            charCounter.classList.toggle('text-gray-500', length <= MAX_CHARS);
+        });
+
+        // C. Clear Button
+        clearButton.addEventListener('click', () => {
+            textInput.value = '';
+            // Manually trigger the 'input' event to reset the counter
+            textInput.dispatchEvent(new Event('input'));
+            // Hide the result area
+            resultArea.classList.add('hidden');
+            textInput.focus(); // Good UX: put cursor back in box
+        });
+
+        // --- 5. Main Analyze Button Event Listener ---
+        analyzeButton.addEventListener('click', () => {
+            const text = textInput.value.trim();
+            const length = text.length;
+
+            // A. Check for validation
+            if (length === 0) {
+                showModal('Please enter some text to analyze.');
+                return;
+            }
+            if (length > MAX_CHARS) {
+                showModal(`Your text is ${length - MAX_CHARS} characters too long! Please keep it under ${MAX_CHARS}.`);
+                return;
+            }
+
+            // B. Start Loading State
+            analyzeButton.disabled = true; 
+            buttonText.textContent = 'Analyzing...';
+            
+            // Hide old result, show spinner (with animation)
+            resultArea.classList.add('hidden');
+            loadingSpinner.classList.remove('hidden');
+            
+            // Add fade-in for spinner
+            loadingSpinner.classList.add('animate-fade-in-simple');
+
+            // C. Simulate AI Processing
+            setTimeout(() => {
+                // D. Get the (mock) analysis result
+                const result = analyzeSentiment(text);
+
+                // E. Update the UI
+                resultEmoji.textContent = result.emoji;
+                resultText.textContent = `The text is: ${result.sentiment}`;
+                resultScore.textContent = `Sentiment Score: ${result.score}`;
+
+                // F. Trigger Animations!
+                // Remove old animation classes to allow re-triggering
+                resultEmoji.classList.remove('animate-pop-in');
+                resultArea.classList.remove('animate-slide-in-fade-in');
+                
+                // Force browser repaint (trick)
+                void resultEmoji.offsetWidth; 
+                void resultArea.offsetWidth;
+
+                // Add animation classes
+                resultEmoji.classList.add('animate-pop-in');
+                resultArea.classList.add('animate-slide-in-fade-in');
+
+                // G. End Loading State
+                // Hide spinner (and remove its animation class for next time)
+                loadingSpinner.classList.add('hidden');
+                loadingSpinner.classList.remove('animate-fade-in-simple');
+                
+                resultArea.classList.remove('hidden'); // Show result
+                
+                analyzeButton.disabled = false;
+                buttonText.textContent = 'Analyze Text';
+
+            }, 1500); // 1.5 second fake delay
+        });
+
+    </script>
+</body>
+</html>
